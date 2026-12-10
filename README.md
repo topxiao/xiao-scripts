@@ -1,6 +1,6 @@
 # xiao-scripts
 
-提供三个用于服务器 SSH 与防火墙配置的 Bash 脚本。按需要选择：
+服务器运维脚本与代理客户端配置。按需要选择：
 
 | 脚本 | 用途 | 修改 SSH 配置 | 修改 UFW |
 | --- | --- | --- | --- |
@@ -82,3 +82,14 @@ sudo bash <(curl -fsSL https://raw.githubusercontent.com/topxiao/xiao-scripts/ma
 - SSH 脚本会禁用密码登录。运行后保持当前 SSH 会话，验证公钥登录正常后再断开。
 - 脚本内置的是 SSH 公钥，不包含私钥。
 - 脚本面向使用 `systemctl` 和 `sshd_config.d` 的 Debian/Ubuntu 系统；其他发行版可能需要调整服务名或配置路径。
+
+## v2rayN 分流规则：`v2rayn/xiao-routing.json`
+
+v2rayN 路由规则集(JSON 数组),基于白名单思路,共 13 条规则,按以下分层顺序匹配:
+
+- 阻断/基础直连:UDP 443 阻断、`bittorrent` 直连、局域网(`private`)直连、广告拦截(`category-ads-all`)
+- 海外/专用分流:币圈(`category-cryptocurrency` → `台湾专用`)、Google、AI(`category-ai-!cn`)、YouTube、Telegram(含 `geosite`/`geoip`)、国外公共 DNS
+- 国内直连:国内 CDN(`apple-cn`/`microsoft@cn`/`steam@cn`)、国内公共 DNS、`geosite:cn`/`geoip:cn` 直连;末尾不写 `0-65535`,由内核默认 `proxy` 兜底,避免截胡 Xray 内置 `direct-dns` 规则
+
+使用:v2rayN → 设置 → 路由设置 → 添加规则集 → 导入规则 → 从文件中导入规则。文件不含任何节点凭据或个人/内网域名;如需公司内网或个人域名直连,导入后在 `币圈专用` 上方自行新增一条 `direct` 规则即可。其中 `币圈专用` 引用了自定义策略组 `台湾专用`,在新环境导入前需先创建同名策略组(或将对应 `outboundTag` 改为 `proxy`)。修改后用 `python3 -m json.tool v2rayn/xiao-routing.json >/dev/null` 校验语法。
+
