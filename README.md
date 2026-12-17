@@ -93,3 +93,13 @@ v2rayN 路由规则集(JSON 数组),基于白名单思路,共 13 条规则,按�
 
 使用:v2rayN → 设置 → 路由设置 → 添加规则集 → 导入规则 → 从文件中导入规则。文件不含任何节点凭据或个人/内网域名;如需公司内网或个人域名直连,导入后在 `币圈专用` 上方自行新增一条 `direct` 规则即可。其中 `币圈专用` 引用了自定义策略组 `台湾专用`,在新环境导入前需先创建同名策略组(或将对应 `outboundTag` 改为 `proxy`)。修改后用 `python3 -m json.tool v2rayn/xiao-routing.json >/dev/null` 校验语法。
 
+## Clash Verge Rev 全局扩展脚本：`clash/xiao-clash.js`
+
+适用于自建节点与 EasyConnect 公司内网共存场景的 Mihomo 全局扩展脚本，使用 MetaCubeX 官方 `.mrs` 规则集（jsDelivr 镜像），精简为 6 个代理组：
+
+- **代理组**：`节点选择`、`自动选择`（url-test）、`AI`（不给直连）、`流媒体`（YouTube / Netflix / Spotify / TikTok）、`直连`、`漏网之鱼`
+- **DNS 与嗅探**：Fake-IP + `respect-rules` + `direct-nameserver-follow-policy`；开启 TLS/HTTP/QUIC 嗅探；`geox-url` 走 jsDelivr 自动更新
+- **内网与前置规则**：顶部预留 `COMPANY_DOMAINS` / `INTRANET_DNS` / `INTRANET_CIDRS`（默认空数组，不提交敏感信息）；EasyConnect 与常见下载工具进程直连（TUN 模式下生效）；自动保留「编辑规则」中添加的有效前置规则
+
+使用：Clash Verge Rev → 订阅页「全局扩展脚本」→ 右键「编辑文件」→ 粘贴保存 → 重新点选当前订阅生效（关闭设置中的「DNS 覆写」）。修改后用 `node --check clash/xiao-clash.js` 校验语法。
+
