@@ -103,3 +103,11 @@ v2rayN 路由规则集(JSON 数组),基于白名单思路,共 13 条规则,按�
 
 使用：Clash Verge Rev → 订阅页「全局扩展脚本」→ 右键「编辑文件」→ 粘贴保存 → 重新点选当前订阅生效（关闭设置中的「DNS 覆写」）。修改后用 `node --check clash/xiao-clash.js` 校验语法。
 
+## 自建节点转 Clash YAML 工具：`clash/node-to-yaml.html`
+
+单文件离线静态页面，浏览器直接打开即可使用（纯本地解析、零网络请求），支持将 `vless://`（含 Reality）、`hy2://` / `hysteria2://`、`tuic://`（v5）、`anytls://`、`vmess://`、`trojan://`、`ss://` 以及 Base64 订阅内容转换为 Mihomo 标准 YAML：
+
+- **完整配置（默认）**：内置 `xiao-clash.js` 同款 DNS / Sniffer / TUN / 6 代理组 / 分流规则，支持可选填写公司内网与自定义前置规则，下载 `xiao-clash.yaml` 后可直接导入任意 Mihomo 内核客户端使用
+- **空壳模板**：输出 `proxies` + 空 `proxy-groups`/`rules`（与 [`clash/XIAO.yaml`](./clash/XIAO.yaml) 结构一致），用于配合全局扩展脚本 `clash/xiao-clash.js`
+- **仅 `proxies` 列表**：仅输出节点列表，便于追加到已有配置或作为 `proxy-providers` 文件使用
+
