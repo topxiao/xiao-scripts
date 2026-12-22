@@ -7,7 +7,7 @@
 const COMPANY_DOMAINS = []; // 例 ["corp.example.com"]
 const INTRANET_DNS = [];    // 例 ["10.1.1.53"]
 const INTRANET_CIDRS = [];  // 例 ["10.1.0.0/16"]
-// 强制直连的进程（仅 TUN 模式生效）：EasyConnect 全家 + 下载工具（避免 BT 流量走 VPS）
+// 强制直连的进程（需能识别本机进程，TUN 下最可靠）：EasyConnect 全家 + 下载工具（避免 BT 流量走 VPS）
 const DIRECT_PROCESSES = [
   "EasyConnect", "SangforPromoteService", "ECAgent", "ECAgentProxy", "EasyMonitor",
   "qbittorrent", "Transmission", "Motrix", "aria2c", "Thunder",
@@ -64,14 +64,27 @@ const ruleset = (kind, name, behavior = "domain") => ({
   "url": `${CDN}@meta/geo/${kind}/${name}.mrs`,
   "path": `./ruleset/${kind}-${name}.mrs`,
 });
+// 广告规则用 Sukka（误杀少、更新勤，与 Shadowrocket 配置一致）
+const SUKKA = "https://ruleset.skk.moe/Clash";
+const sukka = (kind, name, behavior) => ({
+  "type": "http", "format": "text", "behavior": behavior, "interval": 43200,
+  "url": `${SUKKA}/${kind}/${name}.txt`,
+  "path": `./ruleset/sukka-${kind}-${name}.txt`,
+});
 const ruleProviders = {
   "private": ruleset("geosite", "private"),
-  "ads": ruleset("geosite", "category-ads-all"),
+  "ads": sukka("domainset", "reject", "domain"),
+  "ads-extra": sukka("non_ip", "reject", "classical"),
+  "ads-ip": sukka("ip", "reject", "classical"),
   "ai": ruleset("geosite", "category-ai-!cn"),
   "youtube": ruleset("geosite", "youtube"),
   "netflix": ruleset("geosite", "netflix"),
   "spotify": ruleset("geosite", "spotify"),
   "tiktok": ruleset("geosite", "tiktok"),
+  "apple-cn": ruleset("geosite", "apple-cn"),
+  "microsoft-cn": ruleset("geosite", "microsoft@cn"),
+  "steam-cn": ruleset("geosite", "steam@cn"),
+  "games-cn": ruleset("geosite", "category-games@cn"),
   "proxy": ruleset("geosite", "geolocation-!cn"),
   "cn": ruleset("geosite", "cn"),
   "telegram-ip": ruleset("geoip", "telegram", "ipcidr"),
@@ -85,11 +98,15 @@ const headRules = [
 ];
 const bodyRules = [
   "RULE-SET,private,直连",
-  "RULE-SET,ads,REJECT",
-  "GEOSITE,apple-cn,直连",
-  "GEOSITE,microsoft@cn,直连",
-  "GEOSITE,steam@cn,直连",
+  "RULE-SET,ads,广告拦截",
+  "RULE-SET,ads-extra,广告拦截",
+  "RULE-SET,apple-cn,直连",
+  "RULE-SET,microsoft-cn,直连",
+  "RULE-SET,steam-cn,直连",
+  "RULE-SET,games-cn,直连",
   "DOMAIN-SUFFIX,push.apple.com,直连",
+  // 境外 QUIC 拒绝，让浏览器回落 TCP（自建节点 UDP 质量普遍较差）
+  "AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,proxy)),REJECT",
   "RULE-SET,ai,AI",
   "RULE-SET,youtube,流媒体",
   "RULE-SET,netflix,流媒体",
@@ -97,6 +114,7 @@ const bodyRules = [
   "RULE-SET,tiktok,流媒体",
   "RULE-SET,proxy,节点选择",
   "RULE-SET,cn,直连",
+  "RULE-SET,ads-ip,广告拦截,no-resolve",
   "RULE-SET,telegram-ip,节点选择,no-resolve",
   "GEOIP,LAN,直连,no-resolve",
   "GEOIP,CN,直连", // 不加 no-resolve：未收录的国内网站解析出国内 IP 也直连
@@ -114,6 +132,7 @@ const proxyGroups = [
   { ...test, "name": "自动选择", "type": "url-test", "tolerance": 50, "include-all": true, "icon": icon("Auto") },
   { "name": "AI", "type": "select", "proxies": ["节点选择", "自动选择"], "include-all": true, "icon": icon("ChatGPT") },
   { "name": "流媒体", "type": "select", "proxies": ["节点选择", "自动选择", "直连"], "include-all": true, "icon": icon("Streaming") },
+  { "name": "广告拦截", "type": "select", "proxies": ["REJECT", "直连"], "icon": icon("Advertising") },
   { "name": "直连", "type": "select", "proxies": ["DIRECT", "节点选择"], "icon": icon("Direct") },
   { "name": "漏网之鱼", "type": "select", "proxies": ["节点选择", "自动选择", "直连"], "icon": icon("Final") },
 ];
@@ -148,8 +167,9 @@ function main(config) {
     "proxy-groups": proxyGroups,
   });
 
-  // 保留「编辑规则」中添加的有效前置规则，丢弃订阅自带及引用不存在的组/规则集的规则
-  const valid = new Set([...proxyGroups.map((g) => g.name), ...proxies.map((p) => p.name), "DIRECT", "REJECT"]);
+  // 只保留指向本脚本策略组的自定义规则（「编辑规则」里请用 直连/节点选择 等组名，而非 DIRECT/节点名）
+  // 订阅自带规则通常指向 DIRECT/REJECT/节点名/其自身组名，一律丢弃
+  const valid = new Set(proxyGroups.map((g) => g.name));
   const own = new Set([...headRules, ...bodyRules]);
   const preserved = (config.rules || []).filter((r) => {
     if (typeof r !== "string" || own.has(r) || /^(GEOIP,|MATCH,)/.test(r)) return false;
@@ -166,6 +186,6 @@ function main(config) {
     ...(exclude.length ? { "route-exclude-address": exclude } : {}),
   };
 
-  proxies.forEach((p) => { p.udp = true; });
+  proxies.forEach((p) => { if (p.udp === undefined) p.udp = true; });
   return config;
 }
